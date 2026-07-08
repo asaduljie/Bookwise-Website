@@ -15,34 +15,18 @@
  */
 
 import config from "@/lib/config";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { drizzle } from "drizzle-orm/mysql2";
+import mysql from "mysql2/promise";
 
-// Validate database connection string exists
-if (!config.env.databaseUrl) {
+// Validate database connection string exists (except during production build)
+const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
+if (!config.env.databaseUrl && !isBuildPhase) {
   throw new Error(
     "No database connection string was provided. Please check your DATABASE_URL environment variable."
   );
 }
 
-/**
- * Connection Pool Configuration
- * 
- * Pool manages multiple database connections:
- * - Reuses connections instead of creating new ones each time
- * - Improves performance by reducing connection overhead
- * - Automatically handles connection errors and retries
- * 
- * Connection string format:
- * postgresql://username:password@host:port/database_name
- * 
- * For Hetzner VPS:
- * - Production (Vercel): Use port 25432 (external access)
- * - Local development: Use port 25432 or SSH tunnel
- */
-const pool = new Pool({
-  connectionString: config.env.databaseUrl,
-});
+const pool = mysql.createPool(config.env.databaseUrl || "mysql://localhost:3306/dummy_db");
 
 /**
  * Drizzle ORM Database Instance

@@ -15,7 +15,7 @@ async function clearBorrowRecords() {
     const result = await db.delete(borrowRecords);
 
     console.log("✅ Successfully cleared all borrow_records!");
-    console.log("📊 Records deleted:", result.rowCount || "Unknown");
+    console.log("📊 Records deleted:", (result as any)[0]?.affectedRows || "Unknown");
     console.log("🎯 Ready for clean testing!");
 
     process.exit(0);

@@ -20,13 +20,15 @@ const Layout = async ({ children }: { children: ReactNode }) => {
         .where(eq(users.id, session.user.id))
         .limit(1);
 
-      if (
-        user.length > 0 &&
-        user[0].lastActivityDate !== new Date().toISOString().slice(0, 10)
-      ) {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const lastActivityStr = user[0]?.lastActivityDate
+        ? new Date(user[0].lastActivityDate).toISOString().slice(0, 10)
+        : null;
+
+      if (user.length > 0 && lastActivityStr !== todayStr) {
         await db
           .update(users)
-          .set({ lastActivityDate: new Date().toISOString().slice(0, 10) })
+          .set({ lastActivityDate: new Date() })
           .where(eq(users.id, session.user.id));
       }
     } catch (error) {

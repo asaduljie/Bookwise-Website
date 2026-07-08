@@ -179,7 +179,10 @@ const AuthForm = <T extends FieldValues>({
             </div>
           )}
 
-          {Object.keys(defaultValues).map((field) => (
+          {Object.keys(defaultValues).map((field) => {
+              // Skip universityCard field - upload removed
+              if (field === "universityCard") return null;
+              return (
               <FormField
               key={field}
               control={form.control}
@@ -241,7 +244,8 @@ const AuthForm = <T extends FieldValues>({
                 </FormItem>
               )}
             />
-          ))}
+          );
+          })}
 
           <Button type="submit" className="form-btn" disabled={isSubmitting}>
             {isSubmitting

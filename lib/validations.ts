@@ -15,7 +15,7 @@ export const signUpSchema = z.object({
     .min(1, "Password is required")
     .min(8, "Password must be at least 8 characters"),
   universityId: z.preprocess(
-    (val: number | string | null | undefined) => {
+    (val: any) => {
       // Convert empty string, null, or undefined to undefined
       if (val === "" || val === null || val === undefined) {
         return undefined;
@@ -34,12 +34,6 @@ export const signUpSchema = z.object({
         "University ID is too large. Maximum allowed 8-digit number"
       )
   ) as z.ZodType<number, z.ZodTypeDef, number | string | null | undefined>,
-  universityCard: z
-    .string()
-    .min(
-      1,
-      "University ID Card is required. Please upload your ID card image."
-    ),
 });
 
 export const signInSchema = z.object({

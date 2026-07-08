@@ -35,24 +35,25 @@ export async function GET(_request: NextRequest) {
     // Test database connection with a more comprehensive query
     const result = await db.execute(sql`
       SELECT 
-        COUNT(*) as table_count,
-        pg_database_size(current_database()) as db_size,
-        version() as version
+        (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()) as table_count,
+        (SELECT COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables WHERE table_schema = DATABASE()) as db_size,
+        VERSION() as version
     `);
 
     const responseTime = Date.now() - startTime;
+    const rows = result[0] as any;
 
     return NextResponse.json({
       status: "HEALTHY",
       responseTime: `${responseTime}ms`,
-      endpoint: "PostgreSQL Database",
+      endpoint: "MySQL Database",
       performance:
         responseTime < 50 ? "Excellent" : responseTime < 100 ? "Good" : "Slow",
       performanceValue: Math.max(0, 100 - responseTime),
       details: {
-        tableCount: result.rows[0]?.table_count || 0,
-        databaseSize: result.rows[0]?.db_size || 0,
-        version: result.rows[0]?.version || "Unknown",
+        tableCount: rows[0]?.table_count || 0,
+        databaseSize: rows[0]?.db_size || 0,
+        version: rows[0]?.version || "Unknown",
         connectionPool: "Active",
       },
       timestamp: new Date().toISOString(),
@@ -65,7 +66,7 @@ export async function GET(_request: NextRequest) {
       {
         status: "DOWN",
         responseTime: `${responseTime}ms`,
-        endpoint: "PostgreSQL Database",
+        endpoint: "MySQL Database",
         performance: "Poor",
         performanceValue: 0,
         error:

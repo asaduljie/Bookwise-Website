@@ -72,7 +72,7 @@ export interface OverdueBook {
   userName: string;
   userEmail: string;
   borrowDate: Date | null;
-  dueDate: string | null;
+  dueDate: Date | string | null;
   daysOverdue: number;
   fineAmount: string | null;
 }

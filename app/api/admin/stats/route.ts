@@ -83,17 +83,17 @@ export async function GET(_request: NextRequest) {
       db.select().from(books),
     ]);
 
-    const users = usersResult.success ? usersResult.data : [];
+    const allUsersData = usersResult.success ? usersResult.data : [];
     const borrowRequests = borrowResult.success ? borrowResult.data : [];
     const allBooks = booksResult;
 
     // Calculate user statistics
-    const totalUsers = users?.length || 0;
+    const totalUsers = allUsersData?.length || 0;
     const approvedUsers =
-      users?.filter((u) => u.status === "APPROVED").length || 0;
+      allUsersData?.filter((u) => u.status === "APPROVED").length || 0;
     const pendingUsers =
-      users?.filter((u) => u.status === "PENDING").length || 0;
-    const adminUsers = users?.filter((u) => u.role === "ADMIN").length || 0;
+      allUsersData?.filter((u) => u.status === "PENDING").length || 0;
+    const adminUsers = allUsersData?.filter((u) => u.role === "ADMIN").length || 0;
 
     // Calculate book statistics
     const totalBooks = allBooks.length;
@@ -133,7 +133,7 @@ export async function GET(_request: NextRequest) {
 
     // Recent activity
     const recentBorrows = borrowRequests?.slice(0, 5) || [];
-    const recentUsers = users?.slice(0, 5) || [];
+    const recentUsers = allUsersData?.slice(0, 5) || [];
 
     // Calculate book categories
     const categoryStats = allBooks.reduce(

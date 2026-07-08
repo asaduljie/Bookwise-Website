@@ -146,7 +146,7 @@ export async function bulkApproveBorrowRequests(recordIds: string[]) {
       .update(borrowRecords)
       .set({
         status: "BORROWED",
-        dueDate: sevenDaysFromNow.toISOString(),
+        dueDate: sevenDaysFromNow,
         updatedAt: new Date(),
       })
       .where(inArray(borrowRecords.id, recordIds));

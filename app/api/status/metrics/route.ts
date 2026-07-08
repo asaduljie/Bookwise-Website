@@ -80,12 +80,13 @@ async function getDatabasePerformance() {
     // Get database connection pool info
     const poolInfo = await db.execute(sql`
       SELECT 
-        count(*) as active_connections,
-        (SELECT setting::int FROM pg_settings WHERE name = 'max_connections') as max_connections,
-        (SELECT count(*) FROM pg_stat_activity WHERE state = 'active') as active_queries
+        (SELECT COUNT(*) FROM information_schema.processlist) as active_connections,
+        @@max_connections as max_connections,
+        (SELECT COUNT(*) FROM information_schema.processlist WHERE command != 'Sleep') as active_queries
     `);
 
-    const result = poolInfo.rows[0] as Record<string, unknown>;
+    const rows = poolInfo[0] as any;
+    const result = rows[0] as Record<string, unknown>;
     const activeConnections = parseInt(
       (result?.active_connections as string) || "0"
     );
@@ -118,12 +119,13 @@ async function getStorageUsage() {
     // Get database size and table counts
     const storageInfo = await db.execute(sql`
       SELECT 
-        pg_database_size(current_database()) as db_size,
-        (SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public') as table_count,
-        (SELECT count(*) FROM pg_stat_user_tables) as user_tables
+        (SELECT COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables WHERE table_schema = DATABASE()) as db_size,
+        (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()) as table_count,
+        (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE') as user_tables
     `);
 
-    const result = storageInfo.rows[0] as Record<string, unknown>;
+    const rows = storageInfo[0] as any;
+    const result = rows[0] as Record<string, unknown>;
     const dbSizeBytes = parseInt((result?.db_size as string) || "0");
     const dbSizeGB = (dbSizeBytes / (1024 * 1024 * 1024)).toFixed(1);
     const maxSizeGB = 10; // Assume 10GB limit
@@ -133,14 +135,13 @@ async function getStorageUsage() {
       used: `${dbSizeGB} GB`,
       total: `${maxSizeGB} GB`,
       percentage: parseFloat(usagePercent),
-      status:
-        parseFloat(usagePercent) < 80
-          ? "good"
-          : parseFloat(usagePercent) < 95
-            ? "warning"
-            : "critical",
+      status: parseFloat(usagePercent) < 80 ? "good" : "warning",
       description: "Database storage",
-      tableCount: parseInt((result?.table_count as string) || "0"),
+      details: {
+        tableCount: parseInt((result?.table_count as string) || "0"),
+        userTables: parseInt((result?.user_tables as string) || "0"),
+      },
+      lastUpdated: new Date().toISOString(),
     };
   } catch (error) {
     return {
@@ -160,11 +161,12 @@ async function getActiveUsers() {
     const activeUsers = await db.execute(sql`
       SELECT COUNT(*) as active_count
       FROM users 
-      WHERE last_login > NOW() - INTERVAL '5 minutes'
+      WHERE last_login > NOW() - INTERVAL 5 MINUTE
     `);
 
+    const rows = activeUsers[0] as any;
     const count = parseInt(
-      (activeUsers.rows[0]?.active_count as string) || "0"
+      (rows[0]?.active_count as string) || "0"
     );
 
     return {
@@ -187,19 +189,19 @@ async function getErrorRate() {
   try {
     // Calculate error rate based on recent activity
     // This is a simplified calculation - in production you'd track actual API errors
-    // CRITICAL: Fix table name - use "borrow_records" instead of "borrows"
     const recentActivity = await db.execute(sql`
       SELECT 
         COUNT(*) as total_requests,
-        COUNT(CASE WHEN created_at > NOW() - INTERVAL '1 hour' THEN 1 END) as recent_requests
+        COUNT(CASE WHEN created_at > NOW() - INTERVAL 1 HOUR THEN 1 END) as recent_requests
       FROM borrow_records
     `);
 
+    const rows = recentActivity[0] as any;
     const totalRequests = parseInt(
-      (recentActivity.rows[0]?.total_requests as string) || "0"
+      (rows[0]?.total_requests as string) || "0"
     );
     const recentRequests = parseInt(
-      (recentActivity.rows[0]?.recent_requests as string) || "0"
+      (rows[0]?.recent_requests as string) || "0"
     );
 
     // Simulate error rate calculation (in production, track actual errors)
@@ -234,15 +236,15 @@ async function getErrorRate() {
 async function getApiPerformance() {
   try {
     // Calculate requests per minute based on recent database activity
-    // CRITICAL: Fix table name - use "borrow_records" instead of "borrows"
     const recentActivity = await db.execute(sql`
       SELECT COUNT(*) as requests
       FROM borrow_records 
-      WHERE created_at > NOW() - INTERVAL '1 minute'
+      WHERE created_at > NOW() - INTERVAL 1 MINUTE
     `);
 
+    const rows = recentActivity[0] as any;
     const requestsPerMinute = parseInt(
-      (recentActivity.rows[0]?.requests as string) || "0"
+      (rows[0]?.requests as string) || "0"
     );
 
     // Add some realistic variation

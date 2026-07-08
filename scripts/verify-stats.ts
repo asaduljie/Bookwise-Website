@@ -7,11 +7,12 @@
 
 // Load environment variables FIRST before importing anything that uses them
 import { config } from "dotenv";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { drizzle } from "drizzle-orm/mysql2";
+import mysql from "mysql2/promise";
 import { users, books, borrowRecords } from "@/database/schema";
 import { eq, sql, count } from "drizzle-orm";
 
+config({ path: ".env.local" });
 config({ path: ".env" });
 
 // Create database connection directly
@@ -19,9 +20,7 @@ if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL environment variable is not set");
 }
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
+const pool = mysql.createPool(process.env.DATABASE_URL);
 
 const db = drizzle(pool, { casing: "snake_case" });
 

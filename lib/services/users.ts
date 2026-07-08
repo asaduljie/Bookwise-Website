@@ -37,7 +37,7 @@ export interface User {
   universityCard: string;
   status: UserStatus | null;
   role: UserRole | null;
-  lastActivityDate: string | null;
+  lastActivityDate: Date | string | null;
   lastLogin: Date | null;
   createdAt: Date | null;
   // Note: password is excluded from API responses for security

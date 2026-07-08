@@ -5,6 +5,7 @@ import { eq, and, desc } from "drizzle-orm";
 import { auth } from "@/auth";
 import { headers } from "next/headers";
 import ratelimit from "@/lib/ratelimit";
+import crypto from "crypto";
 
 export const runtime = "nodejs";
 
@@ -43,15 +44,16 @@ export async function GET(
       );
     }
 
+    // Fetch reviews with user details (join with users table)
     const reviews = await db
       .select({
         id: bookReviews.id,
         rating: bookReviews.rating,
         comment: bookReviews.comment,
         createdAt: bookReviews.createdAt,
-        updatedAt: bookReviews.updatedAt,
-        userFullName: users.fullName,
-        userEmail: users.email,
+        user: {
+          fullName: users.fullName,
+        },
       })
       .from(bookReviews)
       .innerJoin(users, eq(bookReviews.userId, users.id))
@@ -68,15 +70,13 @@ export async function GET(
       {
         success: false,
         error: "Failed to fetch reviews",
-        message:
-          error instanceof Error ? error.message : "Unknown error occurred",
       },
       { status: 500 }
     );
   }
 }
 
-// POST /api/reviews/[bookId] - Create a new review
+// POST /api/reviews/[bookId] - Create a new review for a book
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ bookId: string }> }
@@ -97,16 +97,12 @@ export async function POST(
       );
     }
 
-    // CRITICAL: Authentication required for creating reviews
-    // Reviews can only be created by authenticated users who have borrowed and returned the book
+    // Check authentication
     const session = await auth();
+
     if (!session?.user?.id) {
       return NextResponse.json(
-        {
-          success: false,
-          error: "Unauthorized",
-          message: "Authentication required",
-        },
+        { success: false, error: "Unauthorized" },
         { status: 401 }
       );
     }
@@ -123,47 +119,49 @@ export async function POST(
       );
     }
 
-    const { rating, comment } = await request.json();
+    // Parse request body
+    const body = await request.json();
+    const { rating, comment } = body;
 
-    // Validate input
-    if (!rating || rating < 1 || rating > 5) {
+    // Validate inputs
+    if (typeof rating !== "number" || rating < 1 || rating > 5) {
       return NextResponse.json(
         { success: false, error: "Rating must be between 1 and 5" },
         { status: 400 }
       );
     }
 
-    if (!comment || comment.trim().length === 0) {
+    if (!comment || typeof comment !== "string" || comment.trim() === "") {
       return NextResponse.json(
         { success: false, error: "Comment is required" },
         { status: 400 }
       );
     }
 
-    // Check if user has borrowed this book before (for eligibility)
-    const userBorrows = await db
+    // Verify user has borrowed the book (eligibility check)
+    // A user can only review a book if they have a history of borrowing it
+    const borrowHistory = await db
       .select()
       .from(borrowRecords)
       .where(
         and(
           eq(borrowRecords.userId, session.user.id),
-          eq(borrowRecords.bookId, bookId),
-          eq(borrowRecords.status, "RETURNED")
+          eq(borrowRecords.bookId, bookId)
         )
       )
       .limit(1);
 
-    if (userBorrows.length === 0) {
+    if (borrowHistory.length === 0) {
       return NextResponse.json(
         {
           success: false,
-          error: "You must have borrowed this book to review it",
+          error: "You can only review books you have borrowed",
         },
-        { status: 400 }
+        { status: 403 }
       );
     }
 
-    // Check if user already has a review for this book
+    // Check if user has already reviewed this book (only one review per user per book allowed)
     const existingReview = await db
       .select()
       .from(bookReviews)
@@ -183,20 +181,25 @@ export async function POST(
     }
 
     // Create the review
-    const [newReview] = await db
+    const reviewId = crypto.randomUUID();
+    const createdAt = new Date();
+    await db
       .insert(bookReviews)
       .values({
+        id: reviewId,
         bookId,
         userId: session.user.id,
         rating,
         comment: comment.trim(),
-      })
-      .returning({
-        id: bookReviews.id,
-        rating: bookReviews.rating,
-        comment: bookReviews.comment,
-        createdAt: bookReviews.createdAt,
+        createdAt,
       });
+
+    const newReview = {
+      id: reviewId,
+      rating,
+      comment: comment.trim(),
+      createdAt,
+    };
 
     return NextResponse.json({
       success: true,

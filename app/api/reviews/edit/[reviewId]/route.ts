@@ -97,20 +97,22 @@ export async function PUT(
     }
 
     // Update the review
-    const [updatedReview] = await db
+    const updatedAt = new Date();
+    await db
       .update(bookReviews)
       .set({
         rating,
         comment: comment.trim(),
-        updatedAt: new Date(),
+        updatedAt,
       })
-      .where(eq(bookReviews.id, reviewId))
-      .returning({
-        id: bookReviews.id,
-        rating: bookReviews.rating,
-        comment: bookReviews.comment,
-        updatedAt: bookReviews.updatedAt,
-      });
+      .where(eq(bookReviews.id, reviewId));
+
+    const updatedReview = {
+      id: reviewId,
+      rating,
+      comment: comment.trim(),
+      updatedAt,
+    };
 
     return NextResponse.json({
       success: true,

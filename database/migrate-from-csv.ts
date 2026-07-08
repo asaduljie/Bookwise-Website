@@ -17,8 +17,8 @@ import { config } from "dotenv";
 import { parse } from "csv-parse/sync";
 import * as fs from "fs";
 import * as path from "path";
-import { Pool } from "pg";
-import { drizzle } from "drizzle-orm/node-postgres";
+import mysql from "mysql2/promise";
+import { drizzle } from "drizzle-orm/mysql2";
 import {
   users,
   books,
@@ -29,11 +29,10 @@ import {
 } from "@/database/schema";
 import { eq } from "drizzle-orm";
 
+config({ path: ".env.local" });
 config({ path: ".env" });
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL!,
-});
+const pool = mysql.createPool(process.env.DATABASE_URL!);
 
 const db = drizzle(pool, { casing: "snake_case" });
 
@@ -288,9 +287,7 @@ async function seedUsers() {
             universityCard: row.university_card,
             status: row.status as "PENDING" | "APPROVED" | "REJECTED",
             role: row.role as "USER" | "ADMIN",
-            lastActivityDate: formatDateForPostgres(
-              parseDate(row.last_activity_date)
-            ), // Convert to YYYY-MM-DD format for date column
+            lastActivityDate: parseDate(row.last_activity_date),
             lastLogin: parseDate(row.last_login), // Timestamp, can be null
             createdAt: parseDate(row.created_at) || new Date(),
           })
@@ -307,9 +304,7 @@ async function seedUsers() {
           status:
             (row.status as "PENDING" | "APPROVED" | "REJECTED") || "PENDING",
           role: (row.role as "USER" | "ADMIN") || "USER",
-          lastActivityDate: formatDateForPostgres(
-            parseDate(row.last_activity_date)
-          ),
+          lastActivityDate: parseDate(row.last_activity_date),
           lastLogin: parseDate(row.last_login),
           createdAt: parseDate(row.created_at) || new Date(),
         });
@@ -391,8 +386,8 @@ async function seedBorrowRecords() {
         userId: row.user_id,
         bookId: row.book_id,
         borrowDate: parseDate(row.borrow_date) || new Date(),
-        dueDate: formatDateForPostgres(parseDate(row.due_date)),
-        returnDate: formatDateForPostgres(parseDate(row.return_date)),
+        dueDate: parseDate(row.due_date),
+        returnDate: parseDate(row.return_date),
         status:
           (row.status as "PENDING" | "BORROWED" | "RETURNED") || "BORROWED",
         borrowedBy: row.borrowed_by || null,

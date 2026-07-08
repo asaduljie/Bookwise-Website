@@ -1,17 +1,16 @@
 import dummyBooks from "../dummybooks.json";
 import ImageKit from "imagekit";
 import { books } from "@/database/schema";
-import { Pool } from "pg";
-import { drizzle } from "drizzle-orm/node-postgres";
+import mysql from "mysql2/promise";
+import { drizzle } from "drizzle-orm/mysql2";
 import { config } from "dotenv";
 import fs from "fs";
 import path from "path";
 
+config({ path: ".env.local" });
 config({ path: ".env" });
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL!,
-});
+const pool = mysql.createPool(process.env.DATABASE_URL!);
 export const db = drizzle(pool);
 
 const imagekit = new ImageKit({
@@ -60,8 +59,10 @@ const seed = async () => {
     }
 
     console.log("Data seeded successfully!");
+    process.exit(0);
   } catch (error) {
     console.error("Error seeding data:", error);
+    process.exit(1);
   }
 };
 

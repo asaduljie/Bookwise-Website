@@ -3,6 +3,7 @@
 import { db } from "@/database/drizzle";
 import { books, borrowRecords } from "@/database/schema";
 import { eq } from "drizzle-orm";
+import crypto from "crypto";
 
 /**
  * Parameters for borrowing a book
@@ -68,17 +69,44 @@ export const borrowBook = async (
       };
     }
 
-    // CRITICAL: Use .returning() to get the inserted record
-    // Without this, db.insert() doesn't return the actual record data
-    const [record] = await db
+    const recordId = crypto.randomUUID();
+    const borrowDate = new Date();
+    const createdAt = borrowDate;
+    const updatedAt = borrowDate;
+
+    await db
       .insert(borrowRecords)
       .values({
+        id: recordId,
         userId,
         bookId,
+        borrowDate,
         dueDate: null, // Will be set when admin approves
         status: "PENDING",
-      })
-      .returning();
+        fineAmount: "0.00",
+        renewalCount: 0,
+        createdAt,
+        updatedAt,
+      });
+
+    const record = {
+      id: recordId,
+      userId,
+      bookId,
+      borrowDate,
+      dueDate: null,
+      returnDate: null,
+      status: "PENDING" as "PENDING" | "BORROWED" | "RETURNED",
+      borrowedBy: null,
+      returnedBy: null,
+      fineAmount: "0.00",
+      notes: null,
+      renewalCount: 0,
+      lastReminderSent: null,
+      createdAt,
+      updatedAt,
+      updatedBy: null,
+    };
 
     // Don't decrement available copies until admin approves
 

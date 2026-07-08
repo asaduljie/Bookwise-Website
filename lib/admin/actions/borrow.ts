@@ -156,7 +156,7 @@ export const approveBorrowRequest = async (recordId: string) => {
       .set({
         status: "BORROWED",
         borrowedBy: record[0].userEmail, // Set who actually borrowed the book (email for readability)
-        dueDate: dueDateString, // Set due date when approved
+        dueDate: dueDate, // Set due date when approved
         updatedAt: new Date(),
         updatedBy: record[0].userEmail,
       })
@@ -341,20 +341,14 @@ export const forceUpdateOverdueFines = async (customFineAmount?: number) => {
       );
 
       // Use explicit transaction to ensure commit
-      const updateResult = await db
+      await db
         .update(borrowRecords)
         .set({
           fineAmount: fineAmount,
           updatedAt: new Date(),
           updatedBy: record.userEmail,
         })
-        .where(eq(borrowRecords.id, record.id))
-        .returning({
-          id: borrowRecords.id,
-          fineAmount: borrowRecords.fineAmount,
-        });
-
-      console.log(`Update result for ${record.id}:`, updateResult);
+        .where(eq(borrowRecords.id, record.id));
 
       // Verify the update was successful by reading back from database
       const verifyResult = await db
@@ -362,6 +356,8 @@ export const forceUpdateOverdueFines = async (customFineAmount?: number) => {
         .from(borrowRecords)
         .where(eq(borrowRecords.id, record.id))
         .limit(1);
+
+      console.log(`Update result for ${record.id}:`, verifyResult);
 
       console.log(`Verification for ${record.id}:`, verifyResult);
 
@@ -425,7 +421,7 @@ export const returnBook = async (recordId: string) => {
       .update(borrowRecords)
       .set({
         status: "RETURNED",
-        returnDate: today,
+        returnDate: new Date(today),
         returnedBy: record[0].userEmail, // Store email for better readability
         borrowedBy: record[0].borrowedBy || record[0].userEmail, // Set borrowedBy if not already set
         fineAmount: fineAmount,

@@ -10,7 +10,13 @@ const {
   },
 } = config;
 
-const imagekit = new ImageKit({ publicKey, privateKey, urlEndpoint });
+const imagekit = new ImageKit({
+  publicKey: publicKey || "dummy_public_key",
+  privateKey: privateKey || "dummy_private_key",
+  urlEndpoint: urlEndpoint || "https://ik.imagekit.io/dummy_endpoint",
+});
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
