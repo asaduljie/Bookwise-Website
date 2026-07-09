@@ -29,6 +29,10 @@ import {
   Star,
   Eye,
   RotateCcw,
+  Mail,
+  Shield,
+  IdCard,
+  CheckCircle,
 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useUserBorrows } from "@/hooks/useQueries";
@@ -85,6 +89,19 @@ interface MyProfileTabsProps {
    */
   userId: string;
   /**
+   * Full user details from the database
+   */
+  userDetails?: {
+    id: string;
+    fullName: string;
+    email: string;
+    universityId: number;
+    universityCard: string;
+    role: "USER" | "ADMIN" | null;
+    status: "PENDING" | "APPROVED" | "REJECTED" | null;
+    createdAt: Date | null;
+  } | null;
+  /**
    * Initial active borrows from SSR (prevents duplicate fetch)
    */
   initialActiveBorrows?: BorrowRecordWithBook[];
@@ -110,6 +127,7 @@ interface MyProfileTabsProps {
 
 const MyProfileTabs: React.FC<MyProfileTabsProps> = ({
   userId,
+  userDetails,
   initialActiveBorrows,
   initialPendingRequests,
   initialBorrowHistory,
@@ -1046,6 +1064,100 @@ const MyProfileTabs: React.FC<MyProfileTabsProps> = ({
 
   return (
     <div className="container mx-auto">
+      {/* Profile Details Header */}
+      {userDetails && (
+        <Card className="mb-8 border-2 border-dark-300 bg-gradient-to-br from-dark-200/80 to-dark-100/80 shadow-2xl backdrop-blur-md overflow-hidden relative">
+          {/* Decorative glowing background elements */}
+          <div className="absolute -right-16 -top-16 w-48 h-48 bg-primary/10 rounded-full blur-3xl" />
+          <div className="absolute -left-16 -bottom-16 w-48 h-48 bg-purple-500/10 rounded-full blur-3xl" />
+          
+          <CardContent className="p-6 md:p-8 relative z-10">
+            <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-center md:items-start">
+              {/* Avatar section */}
+              <div className="relative group">
+                <div className="w-24 h-24 md:w-32 md:h-32 rounded-2xl bg-gradient-to-tr from-primary to-purple-600 flex items-center justify-center text-4xl md:text-5xl font-bold text-white shadow-lg border-2 border-light-100/10 transition-transform duration-300 group-hover:scale-105 select-none">
+                  {userDetails.fullName.charAt(0).toUpperCase()}
+                </div>
+                <div className="absolute -bottom-2 -right-2 rounded-xl bg-dark-300 border border-gray-600 px-2 py-0.5 text-[10px] md:text-xs font-semibold text-light-100 flex items-center gap-1 shadow-md">
+                  {userDetails.role === "ADMIN" ? (
+                    <>
+                      <Shield className="size-3 text-yellow-400" />
+                      <span>Admin</span>
+                    </>
+                  ) : (
+                    <>
+                      <BookOpen className="size-3 text-blue-400" />
+                      <span>Student</span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {/* Information section */}
+              <div className="flex-1 text-center md:text-left min-w-0">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 justify-center md:justify-start mb-3">
+                  <h2 className="text-2xl md:text-3xl font-extrabold text-light-100 tracking-tight truncate">
+                    {userDetails.fullName}
+                  </h2>
+                  <div className="flex items-center gap-2 justify-center">
+                    {userDetails.status === "APPROVED" && (
+                      <Badge className="bg-green-500/10 text-green-500 hover:bg-green-500/20 border-green-500/20 px-2.5 py-0.5 text-xs font-medium flex items-center gap-1 rounded-full">
+                        <CheckCircle className="size-3" />
+                        Approved
+                      </Badge>
+                    )}
+                    {userDetails.status === "PENDING" && (
+                      <Badge className="bg-yellow-500/10 text-yellow-500 hover:bg-yellow-500/20 border-yellow-500/20 px-2.5 py-0.5 text-xs font-medium flex items-center gap-1 rounded-full">
+                        <Clock className="size-3" />
+                        Pending Approval
+                      </Badge>
+                    )}
+                    {userDetails.status === "REJECTED" && (
+                      <Badge className="bg-red-500/10 text-red-500 hover:bg-red-500/20 border-red-500/20 px-2.5 py-0.5 text-xs font-medium flex items-center gap-1 rounded-full">
+                        <AlertTriangle className="size-3" />
+                        Rejected
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm text-light-200/80 mb-4">
+                  <div className="flex items-center justify-center md:justify-start gap-2">
+                    <Mail className="size-4 text-purple-400 shrink-0" />
+                    <span className="truncate">{userDetails.email}</span>
+                  </div>
+                  <div className="flex items-center justify-center md:justify-start gap-2">
+                    <IdCard className="size-4 text-blue-400 shrink-0" />
+                    <span>University ID: <span className="font-mono font-bold text-light-100">{userDetails.universityId}</span></span>
+                  </div>
+                  {userDetails.createdAt && (
+                    <div className="flex items-center justify-center md:justify-start gap-2 text-xs text-light-200/50 sm:col-span-2">
+                      <Calendar className="size-3.5 shrink-0" />
+                      <span>Member since {new Date(userDetails.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "long" })}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* University Card view link if uploaded */}
+                {userDetails.universityCard && userDetails.universityCard !== "" && (
+                  <div className="flex justify-center md:justify-start">
+                    <a
+                      href={userDetails.universityCard}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-dark-300 border border-gray-600 text-xs text-light-100 font-medium transition-all duration-300 hover:bg-dark-200 hover:border-light-200/30 shadow-sm"
+                    >
+                      <Eye className="size-3.5 text-light-200" />
+                      <span>View University Card</span>
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       <h1 className="mb-4 text-2xl font-bold text-light-100 sm:mb-6 sm:text-3xl">
         My Borrowing History
       </h1>

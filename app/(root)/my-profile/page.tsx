@@ -1,7 +1,7 @@
 import React from "react";
 import { auth } from "@/auth";
 import { db } from "@/database/drizzle";
-import { borrowRecords, books, bookReviews } from "@/database/schema";
+import { borrowRecords, books, bookReviews, users } from "@/database/schema";
 import { eq, desc } from "drizzle-orm";
 import MyProfileTabs from "@/components/MyProfileTabs";
 
@@ -17,6 +17,13 @@ const Page = async () => {
       </div>
     );
   }
+
+  // Fetch full user details from database
+  const [userDetails] = await db
+    .select()
+    .from(users)
+    .where(eq(users.id, session.user.id))
+    .limit(1);
 
   // Fetch user's reviews count
   const userReviews = await db
@@ -150,6 +157,7 @@ const Page = async () => {
   return (
     <MyProfileTabs
       userId={session.user.id}
+      userDetails={userDetails}
       initialActiveBorrows={activeBorrows}
       initialPendingRequests={pendingRequests}
       initialBorrowHistory={borrowHistory}
