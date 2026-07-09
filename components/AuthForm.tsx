@@ -90,36 +90,49 @@ const AuthForm = <T extends FieldValues>({
   };
 
   const handleSubmit: SubmitHandler<T> = async (data) => {
-    const result = await onSubmit(data);
+    try {
+      const result = await onSubmit(data);
 
-    if (result.success) {
-      if (isSignIn) {
-        showToast.auth.signInSuccess();
+      if (result.success) {
+        if (isSignIn) {
+          showToast.auth.signInSuccess();
+        } else {
+          showToast.auth.signUpSuccess();
+        }
+        router.push("/");
       } else {
-        showToast.auth.signUpSuccess();
-      }
-      router.push("/");
-    } else {
-      // Handle field-specific errors
-      if (result.error && result.fieldError) {
-        const fieldName = result.error as Path<T>;
-        const errorMessage = result.fieldError;
+        // Handle field-specific errors
+        if (result.error && result.fieldError) {
+          const fieldName = result.error as Path<T>;
+          const errorMessage = result.fieldError;
 
-        // Set field-specific error
-        form.setError(fieldName, {
-          type: "server",
-          message: errorMessage,
-        });
+          // Set field-specific error
+          form.setError(fieldName, {
+            type: "server",
+            message: errorMessage,
+          });
 
-        // Also show toast for visibility
-        showToast.error("Validation Error", errorMessage);
-      } else {
-        // Generic error
-        showToast.error(
-          "Authentication Error",
-          result.error ?? "An unexpected error occurred. Please try again."
-        );
+          // Also show toast for visibility
+          showToast.error("Validation Error", errorMessage);
+        } else {
+          // Generic error
+          showToast.error(
+            "Authentication Error",
+            result.error ?? "An unexpected error occurred. Please try again."
+          );
+        }
       }
+    } catch (error: any) {
+      // Check if it is a Next.js redirect error (which throws a redirect structure)
+      if (error && (error.digest?.startsWith("NEXT_REDIRECT") || error.message?.includes("NEXT_REDIRECT"))) {
+        throw error; // Rethrow to let Next.js client router handle the redirect
+      }
+
+      console.error("Auth action error:", error);
+      showToast.error(
+        "Authentication Error",
+        error instanceof Error ? error.message : "An unexpected error occurred. Please try again."
+      );
     }
   };
 

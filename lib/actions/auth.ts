@@ -25,10 +25,15 @@ export const signInWithCredentials = async (
 ) => {
   const { email, password } = params;
 
-  const ip = (await headers()).get("x-forwarded-for") || "127.0.0.1";
+  const rawIp = (await headers()).get("x-forwarded-for") || "127.0.0.1";
+  const ip = rawIp.split(",")[0].trim() || "127.0.0.1";
   const { success } = await authRateLimit.limit(ip);
 
-  if (!success) return redirect("/too-fast");
+  if (!success) {
+    // redirect() throws a special NEXT_REDIRECT error — it must NOT be caught.
+    // Calling redirect() here propagates to the client via Next.js internals.
+    redirect("/too-fast");
+  }
 
   try {
     const result = await signIn("credentials", {
@@ -38,13 +43,21 @@ export const signInWithCredentials = async (
     });
 
     if (result?.error) {
-      return { success: false, error: result.error };
+      return { success: false, error: "Invalid email or password. Please try again." };
     }
 
     return { success: true };
-  } catch (error) {
-    console.log(error, "Signin error");
-    return { success: false, error: "Signin error" };
+  } catch (error: any) {
+    // CRITICAL: Next.js redirect() throws an error with digest starting with
+    // "NEXT_REDIRECT". Never swallow it — rethrow so the router navigates.
+    if (
+      error?.digest?.startsWith("NEXT_REDIRECT") ||
+      error?.message?.includes("NEXT_REDIRECT")
+    ) {
+      throw error;
+    }
+    console.error("Signin error:", error);
+    return { success: false, error: "Invalid email or password. Please try again." };
   }
 };
 
@@ -52,7 +65,8 @@ export const signUp = async (params: AuthCredentials) => {
   const { fullName, email, universityId, password } = params;
   const universityCard = ""; // ID card upload removed
 
-  const ip = (await headers()).get("x-forwarded-for") || "127.0.0.1";
+  const rawIp = (await headers()).get("x-forwarded-for") || "127.0.0.1";
+  const ip = rawIp.split(",")[0].trim() || "127.0.0.1";
   const { success } = await authRateLimit.limit(ip);
 
   if (!success) return redirect("/too-fast");
@@ -164,7 +178,15 @@ export const signUp = async (params: AuthCredentials) => {
     await signInWithCredentials({ email, password });
 
     return { success: true };
-  } catch (error) {
+  } catch (error: any) {
+    // CRITICAL: Rethrow Next.js NEXT_REDIRECT errors so they propagate.
+    // These are thrown by redirect("/too-fast") inside signInWithCredentials.
+    if (
+      error?.digest?.startsWith("NEXT_REDIRECT") ||
+      error?.message?.includes("NEXT_REDIRECT")
+    ) {
+      throw error;
+    }
     // Check if error is related to integer range
     if (
       error instanceof Error &&
