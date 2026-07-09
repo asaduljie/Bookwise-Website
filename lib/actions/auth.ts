@@ -15,7 +15,7 @@ function concatUint8Arrays(a: Uint8Array, b: Uint8Array): Uint8Array {
 }
 import { signIn } from "@/auth";
 import { headers } from "next/headers";
-import ratelimit from "@/lib/ratelimit";
+import { authRateLimit } from "@/lib/ratelimit";
 import { redirect } from "next/navigation";
 import { workflowClient } from "@/lib/workflow";
 import config from "@/lib/config";
@@ -26,7 +26,7 @@ export const signInWithCredentials = async (
   const { email, password } = params;
 
   const ip = (await headers()).get("x-forwarded-for") || "127.0.0.1";
-  const { success } = await ratelimit.limit(ip);
+  const { success } = await authRateLimit.limit(ip);
 
   if (!success) return redirect("/too-fast");
 
@@ -53,7 +53,7 @@ export const signUp = async (params: AuthCredentials) => {
   const universityCard = ""; // ID card upload removed
 
   const ip = (await headers()).get("x-forwarded-for") || "127.0.0.1";
-  const { success } = await ratelimit.limit(ip);
+  const { success } = await authRateLimit.limit(ip);
 
   if (!success) return redirect("/too-fast");
 

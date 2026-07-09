@@ -41,6 +41,13 @@ export class CSVExporter {
 
 // Export books data
 export async function exportBooks(format: ExportFormat = "csv") {
+  try {
+    const { setConfigValue } = await import("./config");
+    await setConfigValue("last_export_date", new Date().toISOString(), "Timestamp of the last data export");
+  } catch (err) {
+    console.error("Failed to update last_export_date config:", err);
+  }
+
   const booksData = await db
     .select({
       id: books.id,
@@ -103,6 +110,13 @@ export async function exportBooks(format: ExportFormat = "csv") {
 
 // Export users data
 export async function exportUsers(format: ExportFormat = "csv") {
+  try {
+    const { setConfigValue } = await import("./config");
+    await setConfigValue("last_export_date", new Date().toISOString(), "Timestamp of the last data export");
+  } catch (err) {
+    console.error("Failed to update last_export_date config:", err);
+  }
+
   const usersData = await db
     .select({
       id: users.id,
@@ -150,6 +164,13 @@ export async function exportBorrows(
   format: ExportFormat = "csv",
   dateRange?: { start: Date; end: Date }
 ) {
+  try {
+    const { setConfigValue } = await import("./config");
+    await setConfigValue("last_export_date", new Date().toISOString(), "Timestamp of the last data export");
+  } catch (err) {
+    console.error("Failed to update last_export_date config:", err);
+  }
+
   const baseQuery = db
     .select({
       id: borrowRecords.id,
@@ -220,6 +241,13 @@ export async function exportBorrows(
 
 // Export analytics data
 export async function exportAnalytics(format: ExportFormat = "csv") {
+  try {
+    const { setConfigValue } = await import("./config");
+    await setConfigValue("last_export_date", new Date().toISOString(), "Timestamp of the last data export");
+  } catch (err) {
+    console.error("Failed to update last_export_date config:", err);
+  }
+
   const now = new Date();
   const thirtyDaysAgo = new Date();
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
@@ -360,10 +388,13 @@ export async function getExportStats() {
     db.select({ count: count() }).from(borrowRecords),
   ]);
 
+  const { getConfigValue } = await import("./config");
+  const lastExportDate = await getConfigValue("last_export_date", "");
+
   return {
     totalBooks: booksCount[0]?.count || 0,
     totalUsers: usersCount[0]?.count || 0,
     totalBorrows: borrowsCount[0]?.count || 0,
-    lastExportDate: new Date().toISOString(),
+    lastExportDate: lastExportDate || undefined,
   };
 }

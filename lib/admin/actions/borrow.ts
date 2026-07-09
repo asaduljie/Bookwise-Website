@@ -156,7 +156,7 @@ export const approveBorrowRequest = async (recordId: string) => {
       .set({
         status: "BORROWED",
         borrowedBy: record[0].userEmail, // Set who actually borrowed the book (email for readability)
-        dueDate: dueDate, // Set due date when approved
+        dueDate: sql`${dueDateString}`, // Set due date when approved
         updatedAt: new Date(),
         updatedBy: record[0].userEmail,
       })

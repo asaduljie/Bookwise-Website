@@ -14,6 +14,7 @@
  */
 
 import React, { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -100,6 +101,62 @@ const AdminAutomationClient: React.FC<AdminAutomationClientProps> = ({
   serverActions,
 }) => {
   const router = useRouter();
+  const queryClient = useQueryClient();
+
+  const handleExport = async (e: React.FormEvent<HTMLFormElement>, type: string) => {
+    e.preventDefault();
+    const targetForm = e.currentTarget;
+    const formData = new FormData(targetForm);
+    const format = (formData.get("format") as string) || "csv";
+
+    try {
+      showToast.success("Export in Progress", `Preparing export for ${type}...`);
+
+      const response = await fetch(targetForm.action, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error(`Export failed with status code ${response.status}`);
+      }
+
+      // Check Content-Disposition header for filename
+      const disposition = response.headers.get("content-disposition");
+      let filename = `${type}_export_${new Date().toISOString().split("T")[0]}.${format}`;
+      if (disposition && disposition.indexOf("attachment") !== -1) {
+        const filenameRegex = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/;
+        const matches = filenameRegex.exec(disposition);
+        if (matches != null && matches[1]) {
+          filename = matches[1].replace(/['"]/g, "");
+        }
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+
+      // Invalidate queries to refresh "Last Export" timestamp immediately
+      await queryClient.invalidateQueries({ queryKey: ["export-stats"] });
+
+      showToast.success(
+        "Export Completed",
+        `Successfully downloaded ${filename}`
+      );
+    } catch (error) {
+      console.error("Export error:", error);
+      showToast.error(
+        "Export Failed",
+        error instanceof Error ? error.message : "An unexpected error occurred during export."
+      );
+    }
+  };
 
   // React Query hooks for dynamic stats (updates immediately)
   const { data: reminderStatsData } = useReminderStats(initialReminderStats);
@@ -1272,13 +1329,13 @@ const AdminAutomationClient: React.FC<AdminAutomationClientProps> = ({
                     </p>
                   </div>
                   <div className="flex gap-2">
-                    <form action="/api/admin/export/books" method="POST">
+                    <form action="/api/admin/export/books" method="POST" onSubmit={(e) => handleExport(e, "books")}>
                       <input type="hidden" name="format" value="csv" />
                       <Button type="submit" size="sm" variant="outline">
                         CSV
                       </Button>
                     </form>
-                    <form action="/api/admin/export/books" method="POST">
+                    <form action="/api/admin/export/books" method="POST" onSubmit={(e) => handleExport(e, "books")}>
                       <input type="hidden" name="format" value="json" />
                       <Button type="submit" size="sm" variant="outline">
                         JSON
@@ -1295,13 +1352,13 @@ const AdminAutomationClient: React.FC<AdminAutomationClientProps> = ({
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">
-                    <form action="/api/admin/export/users" method="POST">
+                    <form action="/api/admin/export/users" method="POST" onSubmit={(e) => handleExport(e, "users")}>
                       <input type="hidden" name="format" value="csv" />
                       <Button type="submit" size="sm" variant="outline">
                         CSV
                       </Button>
                     </form>
-                    <form action="/api/admin/export/users" method="POST">
+                    <form action="/api/admin/export/users" method="POST" onSubmit={(e) => handleExport(e, "users")}>
                       <input type="hidden" name="format" value="json" />
                       <Button type="submit" size="sm" variant="outline">
                         JSON
@@ -1318,13 +1375,13 @@ const AdminAutomationClient: React.FC<AdminAutomationClientProps> = ({
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">
-                    <form action="/api/admin/export/borrows" method="POST">
+                    <form action="/api/admin/export/borrows" method="POST" onSubmit={(e) => handleExport(e, "borrows")}>
                       <input type="hidden" name="format" value="csv" />
                       <Button type="submit" size="sm" variant="outline">
                         CSV
                       </Button>
                     </form>
-                    <form action="/api/admin/export/borrows" method="POST">
+                    <form action="/api/admin/export/borrows" method="POST" onSubmit={(e) => handleExport(e, "borrows")}>
                       <input type="hidden" name="format" value="json" />
                       <Button type="submit" size="sm" variant="outline">
                         JSON
@@ -1341,13 +1398,13 @@ const AdminAutomationClient: React.FC<AdminAutomationClientProps> = ({
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">
-                    <form action="/api/admin/export/analytics" method="POST">
+                    <form action="/api/admin/export/analytics" method="POST" onSubmit={(e) => handleExport(e, "analytics")}>
                       <input type="hidden" name="format" value="csv" />
                       <Button type="submit" size="sm" variant="outline">
                         CSV
                       </Button>
                     </form>
-                    <form action="/api/admin/export/analytics" method="POST">
+                    <form action="/api/admin/export/analytics" method="POST" onSubmit={(e) => handleExport(e, "analytics")}>
                       <input type="hidden" name="format" value="json" />
                       <Button type="submit" size="sm" variant="outline">
                         JSON
@@ -1371,6 +1428,7 @@ const AdminAutomationClient: React.FC<AdminAutomationClientProps> = ({
                     action="/api/admin/export/borrows-range"
                     method="POST"
                     className="mt-2"
+                    onSubmit={(e) => handleExport(e, "borrows-range")}
                   >
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <input
